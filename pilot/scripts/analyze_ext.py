@@ -305,6 +305,123 @@ def rocp_eval(cal, labels, w, test):
     return out
 
 
+# ---- revision additions: same-information baselines, generic two-view mixture models and diagnostics of the model
+# assumptions. None of them draws from `rng`, so every
+# earlier method keeps its calibration draws and its results. ----
+from scipy.stats import rankdata, spearmanr
+
+
+def ranks01(x):
+    """empirical distribution function of each value within x (average ranks divided by the count)."""
+    return rankdata(x) / len(x)
+
+
+def bins_of(x, e):
+    return np.clip(np.searchsorted(e, x, side='right') - 1, 0, len(e) - 2)
+
+
+def split_thr(a):
+    """similarity threshold of split CP on the nonconformity values a (interpolated quantile, as for M1 and M2b)."""
+    return -np.quantile(a, min(1, (1 - args.delta) * (1 + 1 / len(a)))) if len(a) else -np.inf
+
+
+def weighted_thr(a, w):
+    w = np.clip(np.asarray(w, np.float64), 0, None)
+    return -wquantile(a, w, 1 - args.delta) if w.sum() > 0 else -np.inf
+
+
+def top_share(score, share):
+    """indices of the ceil(share * n) largest values of score (stable order on ties)."""
+    return np.argsort(-np.asarray(score), kind='mergesort')[:int(np.ceil(share * len(score)))]
+
+
+def gmm2(x, iters=200):
+    """two-component Gaussian mixture with full covariances on the rows of x, started by splitting the seeds at the
+    median of their summed ranks; returns the posterior of the component with the larger mean of x[:,0] + x[:,1]."""
+    r = ranks01(x[:, 0]) + ranks01(x[:, 1])
+    resp = np.column_stack([(r > np.median(r)).astype(float), (r <= np.median(r)).astype(float)])
+    for _ in range(iters):
+        nk = resp.sum(0) + 1e-12
+        mu = resp.T @ x / nk[:, None]
+        logp = []
+        for k in range(2):
+            d = x - mu[k]
+            cov = (resp[:, k, None] * d).T @ d / nk[k] + 1e-6 * np.eye(2)
+            logp.append(np.log(nk[k] / len(x)) - 0.5 * np.linalg.slogdet(cov)[1]
+                        - 0.5 * np.einsum('ij,jk,ik->i', d, np.linalg.inv(cov), d))
+        logp = np.column_stack(logp); logp -= logp.max(1, keepdims=True)
+        resp = np.exp(logp); resp /= resp.sum(1, keepdims=True)
+    post = resp[:, int(np.argmax(mu.sum(1)))]
+    return post, float(1 - post.mean())
+
+
+def npem2(s, v, iters=300, nb=40):
+    """two-component latent-class EM over the two views with histogram marginals and no reference kernels (the
+    nonparametric multivariate-mixture EM of Benaglia, Chauveau and Hunter, 2009, with two coordinates), started from
+    the summed-rank split; the component with the larger weighted mean alignment score is taken as correct."""
+    es, ev = edges(s, nb), edges(v, nb)
+    si, vi = bins_of(s, es), bins_of(v, ev)
+    r = ranks01(s) + ranks01(v)
+    p = np.where(r > np.median(r), 0.8, 0.2); lam = float(p.mean())
+    for _ in range(iters):
+        l1 = lam * hist(s, es, p)[si] * hist(v, ev, p)[vi]
+        l2 = (1 - lam) * hist(s, es, 1 - p)[si] * hist(v, ev, 1 - p)[vi]
+        p = l1 / (l1 + l2); lam = float(np.clip(p.mean(), 1e-3, 1 - 1e-3))
+    if np.average(s, weights=p + 1e-12) < np.average(s, weights=1 - p + 1e-12):
+        p = 1 - p
+    return p, float(1 - p.mean())
+
+
+def dcor(x, y):
+    """distance correlation (Szekely, Rizzo and Bakirov, 2007): zero if and only if x and y are independent."""
+    a = np.abs(x[:, None] - x[None, :]); b = np.abs(y[:, None] - y[None, :])
+    A = a - a.mean(0)[None, :] - a.mean(1)[:, None] + a.mean()
+    B = b - b.mean(0)[None, :] - b.mean(1)[:, None] + b.mean()
+    v = (A * A).mean() * (B * B).mean()
+    return float(np.sqrt(max((A * B).mean(), 0) / np.sqrt(v))) if v > 0 else 0.0
+
+
+def cdf_gap(a, w, a_ref):
+    """sup_t |CDF of a weighted by w - empirical CDF of a_ref|, the quantity that drives the coverage error."""
+    grid = np.sort(np.concatenate([a, a_ref])); o = np.argsort(a)
+    cw = np.concatenate([[0.0], np.cumsum(np.asarray(w, np.float64)[o])]) / max(float(np.sum(w)), 1e-12)
+    F1 = cw[np.searchsorted(a[o], grid, side='right')]
+    F2 = np.searchsorted(np.sort(a_ref), grid, side='right') / len(a_ref)
+    return float(np.abs(F1 - F2).max())
+
+
+def oracle_post(s, v, clean, pooled_s, pooled_v, eta_true, nb=40):
+    """posterior of the two-view model with marginals fitted on the gold-labelled seeds (evaluation only)."""
+    es, ev = edges(pooled_s, nb), edges(pooled_v, nb)
+    si, vi = bins_of(s, es), bins_of(v, ev)
+    w0 = clean.astype(np.float64)
+    lc = (1 - eta_true) * hist(s, es, w0)[si] * hist(v, ev, w0)[vi]
+    ln = eta_true * hist(s, es, 1 - w0)[si] * hist(v, ev, 1 - w0)[vi]
+    return lc / (lc + ln)
+
+
+def fit_tv(s, v, post, eta_hat, beta_hat, kernels, nb=8, rng_null=None):
+    """label-free goodness of fit: total-variation distance between the seeds' empirical distribution on an nb x nb grid
+    of their own quantile bins and the distribution implied by the fitted mixture (clean marginals = posterior-weighted
+    seed marginals; noise = fitted mixture of kernel products). Also returns the distance of one sample drawn from the
+    fitted model, the sampling floor of the statistic."""
+    es, ev = edges(s, nb), edges(v, nb)
+    emp = np.zeros((nb, nb)); np.add.at(emp, (bins_of(s, es), bins_of(v, ev)), 1.0); emp /= len(s)
+
+    def marg(x, e, w=None):
+        h = np.bincount(bins_of(x, e), weights=w, minlength=nb).astype(np.float64)
+        return h / max(h.sum(), 1e-12)
+    model = (1 - eta_hat) * np.outer(marg(s, es, post), marg(v, ev, post))
+    for b, (ks, kv) in zip(np.atleast_1d(beta_hat), kernels):
+        model = model + eta_hat * b * np.outer(marg(ks, es), marg(kv, ev))
+    model /= model.sum()
+    null = (0.5 * np.abs(rng_null.multinomial(len(s), model.ravel()).reshape(nb, nb) / len(s) - model).sum()
+            if rng_null is not None else np.nan)
+    return float(0.5 * np.abs(emp - model).sum()), float(null)
+
+
+v_true_all = vsim(np.arange(n), np.arange(n))  # name similarity of every reference pair (evaluation only)
+
 # ---- LLM calibration labels (optional) ----
 llm_obs = None
 if args.cal_labels:
@@ -318,8 +435,9 @@ if args.cal_labels:
     print(f'LLM calibration pool: {len(pool_idx)} annotated pairs, realised noise '
           f'{np.mean([llm_obs[i] != i for i in pool_idx]):.3f}', flush=True)
 
+# the mixed setting comes last, so the earlier settings keep their random draws
 settings = ([('dot', S, 'llm'), ('csls', C, 'llm')] if args.cal_labels else
-            [('dot', S, 'random'), ('dot', S, 'hard'), ('csls', C, 'random')])
+            [('dot', S, 'random'), ('dot', S, 'hard'), ('csls', C, 'random'), ('dot', S, 'mixed')])
 rng = np.random.default_rng(args.seed)
 results = {}
 for score_name, M, noise_kind in settings:
@@ -338,6 +456,9 @@ for score_name, M, noise_kind in settings:
             if noise_kind == 'random':          # RULE's mechanism: permute targets among selected pairs
                 obs[sel] = obs[sel][rng.permutation(k_noisy)]
             else:                               # hard: one of the 5 most similar wrong targets
+                if noise_kind == 'mixed':       # mixed: half of the wrong labels random (permuted among themselves)
+                    sel_r, sel = sel[:k_noisy // 2], sel[k_noisy // 2:]
+                    obs[sel_r] = obs[sel_r][rng.permutation(len(sel_r))]
                 for kq in sel:
                     i = cal[kq]
                     row = np.array(M[i]); row[i] = -np.inf          # copy: never write into the memmap
@@ -380,6 +501,12 @@ for score_name, M, noise_kind in settings:
         a_sorted = np.sort(-s_obs); Fr_all = random_label_cdf(M, cal, a_sorted)
         q_nacp_true = nacp_threshold(a_sorted, Fr_all, n, eps_true, args.delta)
         q_nacp_mpe = nacp_threshold(a_sorted, Fr_all, n, e5, args.delta)
+        # --- revision additions: same-information baselines and generic two-view mixtures ---
+        kern3 = [(s_r, v_r), (s_h, v_h), (s_vh, v_vh)]
+        keep_v = top_share(v_obs, 1 - eps_true)
+        keep_f = top_share(ranks01(s_obs) + ranks01(v_obs), 1 - eps_true)
+        p_gmm, e_gmm = gmm2(np.column_stack([s_obs, v_obs]).astype(np.float64))
+        p_npem, e_npem = npem2(s_obs, v_obs)
         thrs = {  # similarity thresholds = -(nonconformity quantile)
             'M0_oracle': -np.quantile(-s_clean, min(1, lvl)),
             'M1_naive': -np.quantile(-s_obs, min(1, lvl)),
@@ -394,8 +521,50 @@ for score_name, M, noise_kind in settings:
             'M4w_em_ipw': -wquantile(-s_obs, w4w, 1 - args.delta),
             'B1_nacp_true_eta': -q_nacp_true,
             'B2_nacp_mpe_eta': -q_nacp_mpe,
+            'S1_name_filter_oracle': split_thr(-s_obs[keep_v]),
+            'S2_name_weight': weighted_thr(-s_obs, np.clip(v_obs, 0, 1)),
+            'S3_fused_select_oracle': split_thr(-s_obs[keep_f]),
+            'S4_fused_weight': weighted_thr(-s_obs, ranks01(s_obs) * ranks01(v_obs)),
+            'S5_gmm2': weighted_thr(-s_obs, p_gmm),
+            'S6_npem2': weighted_thr(-s_obs, p_npem),
         }
         out = evaluate_many(M, test, thrs)
+        for name_, eh in (('S5_gmm2', e_gmm), ('S6_npem2', e_npem)):
+            out[name_]['eta_hat'] = eh
+        # --- revision diagnostics: dependence within components, kernel overlap, posterior and CDF errors, model fit ---
+        clean_ = ~noisy_true
+
+        def spear(x_, y_):
+            return float(spearmanr(x_, y_)[0]) if len(x_) > 2 else np.nan
+        out['_ci_spear_clean'] = spear(s_obs[clean_], v_obs[clean_])
+        out['_ci_spear_noisy'] = spear(s_obs[noisy_true], v_obs[noisy_true])
+        out['_ci_spear_all'] = spear(s_obs, v_obs)
+        out['_ci_dcor_clean'] = dcor(s_obs[clean_][:1500].astype(np.float64), v_obs[clean_][:1500].astype(np.float64))
+        out['_ci_dcor_all'] = dcor(s_obs[:1500].astype(np.float64), v_obs[:1500].astype(np.float64))
+        out['_ci_spear_krandom'] = spear(s_r, v_r)
+        out['_ci_spear_kshard'] = spear(s_h, v_h)
+        out['_ci_spear_kvhard'] = spear(s_vh, v_vh)
+        pairs_sh = set((hi * n + hj).tolist()); pairs_vh = set((vi * n + vj).tolist())
+        out['_overlap_shard_in_vhard'] = len(pairs_sh & pairs_vh) / max(len(pairs_sh), 1)
+        out['_overlap_random_in_hard'] = float(np.isin(ri * n + rj, np.fromiter(pairs_sh | pairs_vh, np.int64)).mean())
+        p_star = oracle_post(s_obs, v_obs, clean_, np.concatenate([s_obs, s_r, s_h, s_vh]),
+                             np.concatenate([v_obs, v_r, v_h, v_vh]), eps_true)
+        out['_eps_star_nira'] = float(np.abs(p4n - p_star).mean())
+        out['_eps_star_m4'] = float(np.abs(p2 - p_star).mean())
+        out['_eps_z_nira'] = float(np.abs(p4n - clean_).mean())
+        a64 = -s_obs.astype(np.float64)
+        out['_cdfgap_nira'] = cdf_gap(a64, p4n, a64[clean_])
+        out['_cdfgap_m4'] = cdf_gap(a64, p2, a64[clean_])
+        out['_cdfgap_m3'] = cdf_gap(a64, p1, a64[clean_])
+        out['_cdfgap_split'] = cdf_gap(a64, np.ones(len(a64)), a64[clean_])
+        out['_fit_tv_nira'], out['_fit_tv_null_nira'] = fit_tv(s_obs, v_obs, p4n, e4n, b4n, kern3,
+                                                                 rng_null=np.random.default_rng(args.seed + 7919 * (sp_i + 1)))
+        out['_fit_tv_m4'], _ = fit_tv(s_obs, v_obs, p2, e2, [b2, 1 - b2], kern3[:2])
+        st_ = np.digitize(v_true_all[test], (0.3, 0.7)); ts_ = np.asarray(M[test, test])
+        out['_subtype'] = {'share': [float((st_ == g).mean()) for g in range(3)]}
+        for m_ in ('M0_oracle', 'M1_naive', 'M4n_em_namehard', 'B1_nacp_true_eta', 'S1_name_filter_oracle', 'S6_npem2'):
+            c_ = ts_ >= thrs[m_]
+            out['_subtype'][m_] = [float(c_[st_ == g].mean()) if (st_ == g).any() else float('nan') for g in range(3)]
         out['B1_nacp_true_eta']['eps'] = eps_true
         out['B2_nacp_mpe_eta']['eps'] = float(e5)
         out['M2b_rule_filter']['kept_frac'] = float(keep.mean())
@@ -431,6 +600,9 @@ for score_name, M, noise_kind in settings:
                                                sd=float(np.std([r[mname][var][a_d][k] for r in runs])))
                                       for k in runs[0][mname][var][a_d]}
                                 for a_d in runs[0][mname][var]} for var in runs[0][mname]}
+        elif mname.startswith('_') and isinstance(runs[0][mname], dict):  # per-subtype lists
+            agg[mname] = {k: np.nanmean(np.array([r[mname][k] for r in runs], dtype=float), axis=0).tolist()
+                          for k in runs[0][mname]}
         elif mname.startswith('_'):
             agg[mname] = dict(mean=float(np.nanmean([r[mname] for r in runs])), sd=float(np.nanstd([r[mname] for r in runs])))
         else:

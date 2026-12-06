@@ -61,7 +61,8 @@ MODELS = ['RULE', 'PMF']
 def load_runs(prefer_baselines=True):
     """(model, split, cond, seed) -> result dict for DBP15K (the re-analysis with the NACP baselines when it exists)
     and FB15K-DB15K (analysed with the NACP baselines from the start)."""
-    dirs = {model: [f'label_free_v2/main/{model.lower()}'] for model in ('RULE', 'PMF')}
+    # revision rerun; reproduces label_free_v2 for every earlier method (pilot/runs/label_free_v3/paired_audit_v2_v3.json)
+    dirs = {model: [f'label_free_v3/main/{model.lower()}'] for model in ('RULE', 'PMF')}
     runs = {}
     for model, cands in dirs.items():
         for d in (cands if prefer_baselines else [c for c in cands if not c.endswith('_b')]):

@@ -1,9 +1,9 @@
 {
   "title": "NIRA calibration code, annotations and numerical results",
-  "version": "1.0.0",
-  "date": "2026-10-24",
+  "version": "1.1.0",
+  "date": "2026-12-06",
   "repository": "https://github.com/bianyanbo44-afk/nira-entity-alignment",
-  "versioned_record": "https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.0.0",
+  "versioned_record": "https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.1.0",
   "creators": [
     {
       "name": "Yanbo Bian",
@@ -26,7 +26,22 @@
       ]
     },
     {
-      "material": "All corrected numerical results, uncertainty replicates and paired audit",
+      "material": "Revision analyses: main analyses with same-input baselines, mixed noise and assumption diagnostics; EM-start, dependent-view and score-dependent-corruption sweeps; summaries, scalability timings and hardness AUC",
+      "access": "public repository",
+      "paths": [
+        "pilot/runs/label_free_v3/main",
+        "pilot/runs/label_free_v3/init",
+        "pilot/runs/label_free_v3/ci",
+        "pilot/runs/label_free_v3/scoredep",
+        "pilot/runs/label_free_v3/paired_audit_v2_v3.json",
+        "pilot/runs/label_free_v3/summary_v3.json",
+        "pilot/runs/label_free_v3/sweeps_summary.json",
+        "pilot/runs/label_free_v3/scalability.json",
+        "pilot/runs/label_free_v3/hardness_auc.json"
+      ]
+    },
+    {
+      "material": "Numerical results of version 1.0.0 (main analyses reproduced exactly by label_free_v3), robustness and hyperparameter sweeps, and paired audit",
       "access": "public repository",
       "paths": [
         "pilot/runs/label_free_v2/main",
@@ -36,7 +51,7 @@
       ]
     },
     {
-      "material": "Source data for five manuscript figures",
+      "material": "Source data for the seven data figures of the manuscript",
       "access": "public repository",
       "paths": [
         "paper/figs/source_data"
@@ -69,5 +84,8 @@
     }
   ],
   "license": "No repository-wide reuse license assigned; see LICENSE_NOTICE.md",
-  "doi": null
+  "doi": null,
+  "previous_versions": [
+    "https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.0.0"
+  ]
 }

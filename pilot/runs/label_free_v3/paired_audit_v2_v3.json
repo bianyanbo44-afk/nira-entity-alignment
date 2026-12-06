@@ -1,0 +1,9 @@
+{
+ "files_v2": 72,
+ "missing_in_v3": [],
+ "values_compared": 526080,
+ "max_abs_diff": 0.0,
+ "share_exactly_equal": 1.0,
+ "share_within_1e_6": 1.0,
+ "worst_at": null
+}

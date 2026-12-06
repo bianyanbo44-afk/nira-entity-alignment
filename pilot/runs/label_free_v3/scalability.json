@@ -1,0 +1,67 @@
+[
+ {
+  "seed_scores": 0.003616699999838602,
+  "kernel_structure_hard": 0.23621500000081141,
+  "kernel_name_hard": 0.19526349999978265,
+  "kernel_scores": 0.04486120000001392,
+  "em": 0.03919989999940299,
+  "weighted_quantile": 0.00022330000047077192,
+  "sets_per_1000_test": 0.03857939999943483,
+  "calibration_total": 0.5193796000003204,
+  "n_seeds": 3000,
+  "pool": 10000,
+  "threads": 8
+ },
+ {
+  "seed_scores": 0.004152200000135053,
+  "kernel_structure_hard": 2.1006508000000395,
+  "kernel_name_hard": 1.582541400000082,
+  "kernel_scores": 0.039998799999921175,
+  "em": 0.022016599999915343,
+  "weighted_quantile": 0.00010380000003351597,
+  "sets_per_1000_test": 0.3284560000001875,
+  "calibration_total": 3.7494636000001265,
+  "n_seeds": 3000,
+  "pool": 100000,
+  "threads": 8
+ },
+ {
+  "seed_scores": 0.0031681999998909305,
+  "kernel_structure_hard": 21.04013119999945,
+  "kernel_name_hard": 22.13704299999972,
+  "kernel_scores": 0.04731939999965107,
+  "em": 0.032970600000226113,
+  "weighted_quantile": 8.410000009462237e-05,
+  "sets_per_1000_test": 3.258215700000619,
+  "calibration_total": 43.260716499999035,
+  "n_seeds": 3000,
+  "pool": 1000000,
+  "threads": 8
+ },
+ {
+  "seed_scores": 0.0005895999993299483,
+  "kernel_structure_hard": 0.20168719999946916,
+  "kernel_name_hard": 0.1820490999998583,
+  "kernel_scores": 0.028487999999924796,
+  "em": 0.010960699999486678,
+  "weighted_quantile": 3.0299999707494862e-05,
+  "sets_per_1000_test": 0.3231681999995999,
+  "calibration_total": 0.4238048999977764,
+  "n_seeds": 300,
+  "pool": 100000,
+  "threads": 8
+ },
+ {
+  "seed_scores": 0.0218869000000268,
+  "kernel_structure_hard": 20.19613120000031,
+  "kernel_name_hard": 16.545784299999468,
+  "kernel_scores": 0.33369299999958457,
+  "em": 0.24409680000007938,
+  "weighted_quantile": 0.0010874999998122803,
+  "sets_per_1000_test": 0.3381540000000314,
+  "calibration_total": 37.34267969999928,
+  "n_seeds": 30000,
+  "pool": 100000,
+  "threads": 8
+ }
+]

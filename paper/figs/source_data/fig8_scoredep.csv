@@ -1,0 +1,51 @@
+method,noise,kappa,hardness_auc,coverage_mean,coverage_min,coverage_max,n_models
+Split CP,random,0.0,0.4986,0.9949,0.9779,0.9987,24
+Split CP,random,0.5,0.6252,0.9952,0.9791,0.9987,24
+Split CP,random,1.0,0.7091,0.9953,0.9803,0.9988,24
+Split CP,random,2.0,0.8149,0.9955,0.9807,0.9989,24
+Split CP,hard,0.0,0.4986,0.8751,0.8566,0.8911,24
+Split CP,hard,0.5,0.6252,0.8619,0.8273,0.8879,24
+Split CP,hard,1.0,0.7091,0.8493,0.7891,0.8826,24
+Split CP,hard,2.0,0.8149,0.8280,0.7430,0.8765,24
+Kernel-free EM,random,0.0,0.4986,0.8857,0.8423,0.8996,24
+Kernel-free EM,random,0.5,0.6252,0.8675,0.8296,0.8816,24
+Kernel-free EM,random,1.0,0.7091,0.8451,0.8062,0.8609,24
+Kernel-free EM,random,2.0,0.8149,0.7943,0.7806,0.8018,24
+Kernel-free EM,hard,0.0,0.4986,0.8218,0.5100,0.9259,24
+Kernel-free EM,hard,0.5,0.6252,0.7959,0.5304,0.9049,24
+Kernel-free EM,hard,1.0,0.7091,0.7886,0.6186,0.8741,24
+Kernel-free EM,hard,2.0,0.8149,0.7101,0.6398,0.8472,24
+Correct-seed oracle,random,0.0,0.4986,0.8993,0.8955,0.9029,24
+Correct-seed oracle,random,0.5,0.6252,0.8797,0.8747,0.8843,24
+Correct-seed oracle,random,1.0,0.7091,0.8569,0.8489,0.8623,24
+Correct-seed oracle,random,2.0,0.8149,0.8027,0.7964,0.8116,24
+Correct-seed oracle,hard,0.0,0.4986,0.8996,0.8954,0.9040,24
+Correct-seed oracle,hard,0.5,0.6252,0.8795,0.8752,0.8824,24
+Correct-seed oracle,hard,1.0,0.7091,0.8560,0.8483,0.8625,24
+Correct-seed oracle,hard,2.0,0.8149,0.8015,0.7973,0.8067,24
+NIRA,random,0.0,0.4986,0.8968,0.8903,0.9016,24
+NIRA,random,0.5,0.6252,0.8763,0.8669,0.8830,24
+NIRA,random,1.0,0.7091,0.8523,0.8448,0.8600,24
+NIRA,random,2.0,0.8149,0.7970,0.7871,0.8037,24
+NIRA,hard,0.0,0.4986,0.8970,0.8920,0.9033,24
+NIRA,hard,0.5,0.6252,0.8771,0.8727,0.8828,24
+NIRA,hard,1.0,0.7091,0.8531,0.8426,0.8632,24
+NIRA,hard,2.0,0.8149,0.7963,0.7670,0.8107,24
+LLM annotator,rule,zh_en,1234,0.5882,,,
+LLM annotator,rule,zh_en,2025,0.5879,,,
+LLM annotator,rule,zh_en,3408,0.5863,,,
+LLM annotator,rule,ja_en,1234,0.5775,,,
+LLM annotator,rule,ja_en,2025,0.5756,,,
+LLM annotator,rule,ja_en,3408,0.5772,,,
+LLM annotator,rule,fr_en,1234,0.5084,,,
+LLM annotator,rule,fr_en,2025,0.5087,,,
+LLM annotator,rule,fr_en,3408,0.5101,,,
+LLM annotator,pmf,zh_en,1234,0.5616,,,
+LLM annotator,pmf,zh_en,2025,0.5615,,,
+LLM annotator,pmf,zh_en,3408,0.5616,,,
+LLM annotator,pmf,ja_en,1234,0.5582,,,
+LLM annotator,pmf,ja_en,2025,0.5564,,,
+LLM annotator,pmf,ja_en,3408,0.5583,,,
+LLM annotator,pmf,fr_en,1234,0.5515,,,
+LLM annotator,pmf,fr_en,2025,0.5517,,,
+LLM annotator,pmf,fr_en,3408,0.5520,,,

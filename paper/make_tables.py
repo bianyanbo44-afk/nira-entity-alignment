@@ -7,9 +7,12 @@ import numpy as np
 PILOT = str(Path(__file__).resolve().parents[1] / 'pilot')
 OUT = str(Path(__file__).resolve().parent / 'tables')
 os.makedirs(OUT, exist_ok=True)
-# res_b / res_pmf_b: the same analyses re-run with the NACP baselines (identical draws; earlier methods unchanged)
+# label_free_v2: label-free reanalysis (robustness and hyperparameter sweeps); label_free_v3: the revision rerun of the main
+# analyses with the added baselines, the mixed-noise setting and the diagnostics (earlier methods reproduce v2 exactly,
+# see pilot/runs/label_free_v3/paired_audit_v2_v3.json) and the revision sweeps (init, ci, scoredep)
 CORRECTED = f'{PILOT}/runs/label_free_v2'
-SRC = {('ALL', model): [f'{CORRECTED}/main/{model.lower()}'] for model in ('RULE', 'PMF')}
+V3 = f'{PILOT}/runs/label_free_v3'
+SRC = {('ALL', model): [f'{V3}/main/{model.lower()}'] for model in ('RULE', 'PMF')}
 runs = {}
 for (ds, model), dirs in SRC.items():
     for d in dirs:
@@ -263,6 +266,34 @@ if hp['syn0.5'] or hp['llm']:
         for v in vals:
             cells = sum((hp_cells(hp_stats(nz, **{field: v})) for nz, _ in NOISES), [])
             body += fmt(v) + ('$^{*}$' if v == default else '') + ' & ' + ' & '.join(cells) + ' \\\\\n'
+    # EM start and iteration cap (robust_sweep.py --mode init, same draws as the blocks above)
+    init = {'syn0.5': [], 'llm': []}
+    for p in glob.glob(f'{V3}/init/*.json'):
+        m = re.match(r'(rule|pmf)_(zh_en|ja_en|fr_en|fbdb)_(syn0\.5|llm)_s(\d+)\.json', os.path.basename(p))
+        if m:
+            init[m.group(3)].append(json.load(open(p, encoding='utf-8')))
+
+    def init_stats(noise, names):
+        cov, lr, err = [], [], []
+        for R in init['llm' if noise == 'llm' else 'syn0.5']:
+            c = next((c for c in R['configs'] if c['noise'] == noise), None)
+            if c is None:
+                continue
+            o_i, d_i = R['methods'].index('M0_oracle'), R['deltas'].index(0.10)
+            cov.append(np.mean([np.mean([s['extra'][k]['cov'] for k in names]) for s in c['splits']]))
+            lr.append(np.log(np.mean([np.mean([s['extra'][k]['size_mean'] for k in names]) for s in c['splits']])
+                             / np.mean([s['size_mean'][d_i][o_i] for s in c['splits']])))
+            err.append(np.mean([np.mean([s['extra'][k]['eta_hat'] for k in names]) - s['true_eta'] for s in c['splits']]))
+        return (float(np.mean(cov)), float(np.exp(np.mean(lr))), float(np.mean(err)), len(cov)) if cov else None
+    if init['syn0.5'] or init['llm']:
+        body += '\\midrule\n\\multicolumn{7}{l}{\\emph{Initial clean posterior $\\pi_i$ of EM}} \\\\\n'
+        for lab, names in (('0.5', ['nira_p50']), ('0.65', ['nira_p65']), ('0.8$^{*}$', ['nira_p80']),
+                           ('0.95', ['nira_p95']), ('Random', ['nira_rand0', 'nira_rand1', 'nira_rand2'])):
+            body += lab + ' & ' + ' & '.join(sum((hp_cells(init_stats(nz, names)) for nz, _ in NOISES), [])) + ' \\\\\n'
+        body += '\\midrule\n\\multicolumn{7}{l}{\\emph{EM iterations}} \\\\\n'
+        for lab, names in (('50', ['nira_T50']), ('100', ['nira_T100']), ('300$^{*}$', ['nira_p80']),
+                           ('1{,}000', ['nira_T1000'])):
+            body += lab + ' & ' + ' & '.join(sum((hp_cells(init_stats(nz, names)) for nz, _ in NOISES), [])) + ' \\\\\n'
     write('tab_hparam.tex', body)
     # look-alike labels drawn from the m most similar wrong targets: baselines, NIRA's default kernel and a matched kernel
     body = ('Neighbourhood $m$ & Split CP & NACP, true $\\eta^{\\ddagger}$ & \\multicolumn{2}{c}{\\textbf{NIRA}, $k=5$} & '
@@ -276,6 +307,77 @@ if hp['syn0.5'] or hp['llm']:
                  + (['\\multicolumn{2}{c}{(same as $k=5$)}'] if mv == K0 else hp_cells(hp_stats('hard', k=mv, hard_m=mv))))
         body += f'{mv}' + ('$^{*}$' if mv == M0 else '') + ' & ' + ' & '.join(cells) + ' \\\\\n'
     write('tab_hard_m.tex', body)
+
+# ---- same-input comparison (revision): coverage range over the trained models / geometric-mean set size relative to
+# the clean-seed oracle, for every condition ----
+SAME_CONDS = [('syn0.2', 'dot|random|ncal3000', 'Random, $\\eta=0.2$'), ('syn0.5', 'dot|random|ncal3000', 'Random, $\\eta=0.5$'),
+              ('syn0.5', 'dot|hard|ncal3000', 'Look-alike'), ('syn0.5', 'dot|mixed|ncal3000', 'Mixed'),
+              ('llm', 'dot|llm|ncal3000', 'LLM annotation')]
+SAME_ROWS = [('M1_naive', 'Split CP'), ('M2b_rule_filter', 'Rel.-filtered CP'), ('B1_nacp_true_eta', 'NACP, true $\\eta^{\\ddagger}$'),
+             ('S1_name_filter_oracle', 'Name filtering$^{\\ddagger}$'), ('S2_name_weight', 'Name weighting'),
+             ('S3_fused_select_oracle', 'Two-score selection$^{\\ddagger}$'), ('S4_fused_weight', 'Two-score weighting'),
+             ('S5_gmm2', 'Two-view GMM'), ('S6_npem2', 'Kernel-free two-view EM'),
+             ('M4_em_2view', 'NIRA w/o name-hard'), ('M4n_em_namehard', '\\textbf{NIRA (ours)}')]
+
+
+def cond_runs(cond, key):
+    return [r['results'][key]['agg'] for (mo, sp, c, sd), r in runs.items() if c == cond and key in r['results']]
+
+
+if all(cond_runs(c, k) for c, k, _ in SAME_CONDS):
+    body = 'Method & ' + ' & '.join(lab for _, _, lab in SAME_CONDS) + ' \\\\\n\\midrule\n'
+    for m, lab in SAME_ROWS:
+        cells = []
+        for cond, key, _ in SAME_CONDS:
+            rs = cond_runs(cond, key)
+            c = np.array([a[m]['cov']['mean'] for a in rs])
+            ratio = np.exp(np.mean([np.log(a[m]['size_mean']['mean'] / a['M0_oracle']['size_mean']['mean']) for a in rs]))
+            txt = f'{c.min():.3f}--{c.max():.3f} / ' + (f'{ratio:.2f}' if ratio < 10 else f'{ratio:.0f}')
+            cells.append(f'\\textbf{{{txt}}}' if m == 'M4n_em_namehard' else txt)
+        body += f'{lab} & ' + ' & '.join(cells) + ' \\\\\n'
+        if m in ('B1_nacp_true_eta', 'S4_fused_weight', 'S6_npem2'):
+            body += '\\midrule\n'
+    write('tab_same.tex', body)
+
+    # assumption diagnostics: range over the trained models of each condition
+    DIAG = [('Rank correlation of $s$ and $v$, correct seeds', '_ci_spear_clean'),
+            ('Rank correlation of $s$ and $v$, wrong seeds', '_ci_spear_noisy'),
+            ('Rank correlation of $s$ and $v$, all seeds', '_ci_spear_all'),
+            ('Distance correlation, correct seeds', '_ci_dcor_clean'),
+            ('Distance correlation, all seeds', '_ci_dcor_all'),
+            ('Rank correlation within the random kernel', '_ci_spear_krandom'),
+            ('Rank correlation within the structure-hard kernel', '_ci_spear_kshard'),
+            ('Rank correlation within the name-hard kernel', '_ci_spear_kvhard'),
+            ('Structure-hard pairs also in the name-hard kernel', '_overlap_shard_in_vhard'),
+            ('Random pairs also in a hard kernel', '_overlap_random_in_hard'),
+            ('Posterior error of \\nira{} against the gold-fitted model', '_eps_star_nira'),
+            ('Calibration CDF error, \\nira{}', '_cdfgap_nira'),
+            ('Calibration CDF error, split CP', '_cdfgap_split'),
+            ('Fit distance, \\nira{}', '_fit_tv_nira'),
+            ('Fit distance, sample from the fitted model', '_fit_tv_null_nira'),
+            ('Fit distance, \\nira{} w/o name-hard kernel', '_fit_tv_m4')]
+    body = 'Statistic & ' + ' & '.join(lab for _, _, lab in SAME_CONDS) + ' \\\\\n\\midrule\n'
+    for i, (lab, key_) in enumerate(DIAG):
+        cells = []
+        for cond, key, _ in SAME_CONDS:
+            v = np.array([a[key_]['mean'] for a in cond_runs(cond, key)])
+            cells.append(f'{np.nanmin(v):.3f}--{np.nanmax(v):.3f}' if np.isfinite(v).any() else '--')
+        body += ('\\midrule\n' if i in (5, 8, 10, 13) else '') + f'{lab} & ' + ' & '.join(cells) + ' \\\\\n'
+    write('tab_diag.tex', body)
+
+# ---- scalability (pilot/scripts/scalability.py) ----
+scale_path = f'{V3}/scalability.json'
+if os.path.exists(scale_path):
+    S_ = json.load(open(scale_path, encoding='utf-8'))
+    body = ('Seeds & Pool & Hard kernels & Kernel scores & EM & Total & Sets \\\\\n'
+            '\\midrule\n')
+    for i_, r in enumerate(S_):
+        if i_ == 3:  # pool varies above, the number of seeds below
+            body += '\\addlinespace\n'
+        body += (f"{r['n_seeds']:,}".replace(',', '{,}') + ' & ' + f"{r['pool']:,}".replace(',', '{,}') + ' & '
+                 + ' & '.join(f'{x:.2f}' for x in (r['kernel_structure_hard'] + r['kernel_name_hard'], r['kernel_scores'],
+                                                   r['em'], r['calibration_total'], r['sets_per_1000_test'])) + ' \\\\\n')
+    write('tab_scale.tex', body)
 
 # ---- summary numbers quoted in the text ----
 summ = {}

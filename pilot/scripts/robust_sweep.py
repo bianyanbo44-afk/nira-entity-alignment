@@ -23,7 +23,7 @@ ap.add_argument('--chunk', type=int, default=1000)
 ap.add_argument('--split', default='zh_en'); ap.add_argument('--cal_labels', default='')
 ap.add_argument('--names', default='', help='name-token file for the second view (default: DBP15K translated names)')
 ap.add_argument('--only', default='', help='comma-separated kind:eta:ncal[:B:k:pairs] configurations (default: the full sweep)')
-ap.add_argument('--mode', default='robust', choices=('robust', 'hparam'))
+ap.add_argument('--mode', default='robust', choices=('robust', 'hparam', 'init', 'ci', 'scoredep'))
 ap.add_argument('--check', action='store_true')
 args = ap.parse_args()
 DELTAS = (0.25, 0.20, 0.15, 0.10, 0.05, 0.02)  # target coverage 0.75 ... 0.98
@@ -244,11 +244,127 @@ if args.cal_labels:
     print(f'LLM calibration pool: {len(pool_idx)} annotated pairs, realised noise '
           f'{np.mean([llm_obs[i] != i for i in pool_idx]):.3f}', flush=True)
 
+# ---- revision modes ----
+# init: NIRA from several initial posteriors and iteration caps, and the kernel-free two-view EM from several starts
+#       (identifiability shows up as insensitivity to the start);
+# ci: the name view is mixed with the alignment score, v' = (1 - lam) v + lam u(s), u the rank of s among the best
+#     alignment scores of all sources (label-free), which makes the two views dependent within every component (the
+#     name-hard kernel is recomputed under v');
+# scoredep: wrong labels fall preferentially on hard entities, with probability proportional to (1 - u)^kappa, u the
+#     rank of the true pair's score among the calibration seeds (eta 0.3).
+LAMS, KAPPAS, ETA_SD = (0.0, 0.2, 0.4, 0.5, 0.6), (0.0, 0.5, 1.0, 2.0), 0.3
+from scipy.stats import rankdata, spearmanr
+
+
+def ranks01(x):
+    return rankdata(x) / len(x)
+
+
+def _bins(x, e):
+    return np.clip(np.searchsorted(e, x, side='right') - 1, 0, len(e) - 2)
+
+
+def _hist(idx, size, w=None):
+    h = np.bincount(idx, weights=w, minlength=size) + 1e-3
+    return h / h.sum()
+
+
+def em_multi_x(s, v, kernels, p0=0.8, iters=300, nb=40, tol=1e-6):
+    """em_multi started from the clean posterior p0 (a number or one value per seed) and eta = 1 - mean(p0); also
+    returns the first iteration after which no posterior moves by more than tol. p0 = 0.8 is em_multi."""
+    es = edges(np.concatenate([s] + [k[0] for k in kernels]), nb)
+    ev = edges(np.concatenate([v] + [k[1] for k in kernels]), nb)
+    si, vi = _bins(s, es), _bins(v, ev); ns, nv = len(es) - 1, len(ev) - 1
+    a = np.stack([_hist(_bins(ks, es), ns)[si] * _hist(_bins(kv, ev), nv)[vi] for ks, kv in kernels])
+    p = np.array(np.broadcast_to(np.asarray(p0, np.float64), (len(s),))); e = float(1 - p.mean())
+    beta = np.full(len(kernels), 1.0 / len(kernels)); conv = iters
+    for t in range(iters):
+        fc = _hist(si, ns, p); gc = _hist(vi, nv, p)
+        mix = (beta[:, None] * a).sum(0)
+        lc = (1 - e) * fc[si] * gc[vi]
+        p_new = lc / (lc + e * mix)
+        resp = (1 - p_new)[None, :] * beta[:, None] * a / mix[None, :]
+        e = float(np.clip(1 - p_new.mean(), 1e-3, 0.95))
+        beta = np.clip(resp.sum(1) / max((1 - p_new).sum(), 1e-9), 0.01, 0.99); beta /= beta.sum()
+        if conv == iters and np.abs(p_new - p).max() < tol:
+            conv = t + 1
+        p = p_new
+    return p, e, beta, conv
+
+
+def npem_x(s, v, init=0.5, iters=300, nb=40):
+    """kernel-free two-view latent-class EM (npem2 in analyze_ext.py), started from the summed-rank split that marks the
+    top `init` share of seeds as correct (a number) or from per-seed initial posteriors (an array)."""
+    es, ev = edges(s, nb), edges(v, nb)
+    si, vi = _bins(s, es), _bins(v, ev); ns, nv = len(es) - 1, len(ev) - 1
+    if np.ndim(init) == 0:
+        r = ranks01(s) + ranks01(v)
+        p = np.where(r > np.quantile(r, 1 - init), 0.8, 0.2)
+    else:
+        p = np.asarray(init, np.float64).copy()
+    lam = float(p.mean())
+    for _ in range(iters):
+        l1 = lam * _hist(si, ns, p)[si] * _hist(vi, nv, p)[vi]
+        l2 = (1 - lam) * _hist(si, ns, 1 - p)[si] * _hist(vi, nv, 1 - p)[vi]
+        p = l1 / (l1 + l2); lam = float(np.clip(p.mean(), 1e-3, 1 - 1e-3))
+    if np.average(s, weights=p + 1e-12) < np.average(s, weights=1 - p + 1e-12):
+        p = 1 - p
+    return p, float(1 - p.mean())
+
+
+def npem_k(s, v, n_comp, init, iters=300, nb=40):
+    """kernel-free two-view latent-class EM with n_comp classes (a correct class and n_comp - 1 error classes), started
+    from per-seed class responsibilities init (n x n_comp); the class with the largest weighted mean alignment score is
+    taken as correct. With two views and more than two classes such a model is not identified."""
+    es, ev = edges(s, nb), edges(v, nb)
+    si, vi = _bins(s, es), _bins(v, ev); ns, nv = len(es) - 1, len(ev) - 1
+    r = np.asarray(init, np.float64).copy()
+    for _ in range(iters):
+        w = r.mean(0)
+        lik = np.stack([w[c] * _hist(si, ns, r[:, c])[si] * _hist(vi, nv, r[:, c])[vi] for c in range(n_comp)], 1)
+        r = lik / lik.sum(1, keepdims=True)
+    means = [np.average(s, weights=r[:, c] + 1e-12) for c in range(n_comp)]
+    post = r[:, int(np.argmax(means))]
+    return post, float(1 - post.mean())
+
+
+def strata_init(s, v, n_comp):
+    """responsibilities from n_comp strata of the summed ranks (0.8 on the own stratum, the rest spread evenly)."""
+    st = np.minimum(((ranks01(s) + ranks01(v)) / 2 * n_comp).astype(int), n_comp - 1)
+    r = np.full((len(s), n_comp), 0.2 / max(n_comp - 1, 1)); r[np.arange(len(s)), st] = 0.8
+    return r
+
+
+U_REF = np.sort(S.max(1))  # every source's best alignment score (label-free)
+
+
+def u_of(x):
+    """position of an alignment score among the sources' best scores: about 0 for unrelated pairs, spread over (0, 1]
+    for true pairs, so mixing it into the name view makes the views dependent within the correct component."""
+    return (np.searchsorted(U_REF, x, side='right') / len(U_REF)).astype(np.float32)
+
+
+if args.mode == 'ci':   # dense name view and transformed alignment view, computed once
+    V_DENSE = np.empty((n, n), np.float32); U_S = np.empty((n, n), np.float32)
+    for c0 in range(0, n, args.chunk):
+        V_DENSE[c0:c0 + args.chunk] = (NL[c0:c0 + args.chunk] @ NRt).toarray()
+        U_S[c0:c0 + args.chunk] = u_of(S[c0:c0 + args.chunk])
+
+
 if args.only:
     configs = []
     for x in args.only.split(','):
         p = x.split(':') + [B0, K0, PAIRS0, M0][len(x.split(':')) - 3:]
         configs.append((p[0], None if p[1] == 'none' else float(p[1]), *map(int, p[2:7])))
+elif args.mode == 'init':
+    configs = ([('llm', None, NCAL0, B0, K0, PAIRS0, M0)] if args.cal_labels else
+               [(kind, ETA0, NCAL0, B0, K0, PAIRS0, M0) for kind in ('random', 'hard', 'mixed')])
+elif args.mode == 'ci':
+    configs = [(kind, None if kind == 'llm' else ETA0, NCAL0, B0, K0, PAIRS0, M0, lam)
+               for kind in (('llm',) if args.cal_labels else ('random', 'hard', 'mixed')) for lam in LAMS]
+elif args.mode == 'scoredep':
+    configs = [] if args.cal_labels else [(kind, ETA_SD, NCAL0, B0, K0, PAIRS0, M0, kap)
+                                          for kind in ('random', 'hard') for kap in KAPPAS]
 elif args.mode == 'hparam':
     configs = []
     for kind, eta in ([('llm', None)] if args.cal_labels else [('random', ETA0), ('hard', ETA0)]):
@@ -265,7 +381,8 @@ else:
 assert all(c[4] in KSET and c[6] in MSET for c in configs), 'neighbourhood size without precomputed neighbour lists'
 
 results = []
-for kind, eta, ncal, nbins, kk, npairs, mm in configs:
+for kind, eta, ncal, nbins, kk, npairs, mm, *xp in configs:
+    xp = xp[0] if xp else None
     rng = np.random.default_rng(args.seed)
     runs = []
     for sp_i in range(args.splits):
@@ -277,10 +394,17 @@ for kind, eta, ncal, nbins, kk, npairs, mm in configs:
             perm = rng.permutation(n); cal, test = perm[:ncal], perm[ncal:]
             obs = cal.copy()
             k_noisy = int(len(cal) * eta)
-            sel = rng.choice(len(cal), k_noisy, replace=False)
+            if args.mode == 'scoredep' and xp:   # hard entities (low true-pair score) are corrupted more often
+                w_sd = (1 - ranks01(S[cal, cal])) ** xp + 1e-12
+                sel = rng.choice(len(cal), k_noisy, replace=False, p=w_sd / w_sd.sum())
+            else:
+                sel = rng.choice(len(cal), k_noisy, replace=False)
             if kind == 'random':
                 obs[sel] = obs[sel][rng.permutation(k_noisy)]
             else:
+                if kind == 'mixed':          # half of the wrong labels random (permuted among themselves)
+                    sel_r, sel = sel[:k_noisy // 2], sel[k_noisy // 2:]
+                    obs[sel_r] = obs[sel_r][rng.permutation(len(sel_r))]
                 for kq in sel:
                     obs[kq] = rng.choice(hard[mm][cal[kq]])
         noisy_true = obs != cal
@@ -303,6 +427,19 @@ for kind, eta, ncal, nbins, kk, npairs, mm in configs:
         vi = np.repeat(cal, kk)
         vj = np.array([[t for t in top_v[kk][i] if t != obs[kq]][:kk] for kq, i in enumerate(cal)]).ravel()
         s_vh = S[vi, vj]; v_vh = vsim(vi, vj)
+        if args.mode == 'ci':   # dependent views: v' = (1 - lam) v + lam U(s); the name-hard kernel follows v'
+            lam = xp
+
+            def vprime(i_, j_):
+                return ((1 - lam) * vsim(i_, j_) + lam * u_of(S[i_, j_])).astype(np.float32)
+            v_obs, v_r, v_h = vprime(cal, obs), vprime(ri, rj), vprime(hi, hj)
+            tops = np.empty((len(cal), kk + 1), np.int64)
+            for c0 in range(0, len(cal), args.chunk):
+                rows_ = cal[c0:c0 + args.chunk]
+                X = (1 - lam) * V_DENSE[rows_] + lam * U_S[rows_]
+                tops[c0:c0 + args.chunk] = np.argpartition(-X, kk + 1, axis=1)[:, :kk + 1]
+            vj = np.array([[t for t in tops[q_] if t != obs[q_]][:kk] for q_ in range(len(cal))]).ravel()
+            s_vh = S[vi, vj]; v_vh = vprime(vi, vj)
         p4n, e4n, b4n = em_multi(s_obs, v_obs, [(s_r, v_r), (s_h, v_h), (s_vh, v_vh)], nb=nbins)
         _, e5 = mpe_deconv(-s_obs, -s_r, (1 - 0.10) * (1 + 1 / len(cal)))  # eta_hat does not depend on the level
         eps_true = float(noisy_true.mean())
@@ -332,8 +469,45 @@ for kind, eta, ncal, nbins, kk, npairs, mm in configs:
                   f'top/hard5 rows equal {all(np.array_equal(np.argpartition(-S[i], kk + 1)[:kk + 1], top_s[kk][i]) for i in cal[:200])}/'
                   f'{all(np.array_equal(np.argpartition(-np.where(np.arange(n) == i, -np.inf, S[i]), mm)[:mm], hard[mm][i]) for i in cal[:200])}',
                   flush=True)
+        ex = {}  # revision modes: extra estimators at target 0.90
+        if args.mode in ('init', 'ci', 'scoredep'):
+            krn, ex_thr = [(s_r, v_r), (s_h, v_h), (s_vh, v_vh)], {}
+
+            def add(name, post, eh, conv=None):
+                ex_thr[name] = float(-wquantile(-s_obs, np.asarray(post, np.float64), 0.9))
+                ex[name] = dict(eta_hat=float(eh), conv=conv)
+            post, eh = npem_x(s_obs, v_obs); add('npem_q50', post, eh)
+            if args.mode == 'init':
+                rinit = np.random.default_rng(args.seed + 104729 * (sp_i + 1))
+                for p0 in (0.5, 0.65, 0.8, 0.95):
+                    post, eh, _, cv = em_multi_x(s_obs, v_obs, krn, p0=p0); add(f'nira_p{round(p0 * 100)}', post, eh, cv)
+                for j in range(3):
+                    post, eh, _, cv = em_multi_x(s_obs, v_obs, krn, p0=rinit.uniform(0.05, 0.95, len(s_obs)))
+                    add(f'nira_rand{j}', post, eh, cv)
+                for T in (50, 100, 1000):
+                    post, eh, _, cv = em_multi_x(s_obs, v_obs, krn, iters=T); add(f'nira_T{T}', post, eh, cv)
+                for q in (0.3, 0.7, 0.9):
+                    post, eh = npem_x(s_obs, v_obs, q); add(f'npem_q{round(q * 100)}', post, eh)
+                for j in range(3):
+                    post, eh = npem_x(s_obs, v_obs, rinit.uniform(0.05, 0.95, len(s_obs))); add(f'npem_rand{j}', post, eh)
+                post, eh = npem_k(s_obs, v_obs, 3, strata_init(s_obs, v_obs, 3)); add('npem3_strata', post, eh)
+                for j in range(5):   # a third class lets the kernel-free model represent two error mechanisms
+                    post, eh = npem_k(s_obs, v_obs, 3, rinit.dirichlet(np.ones(3), len(s_obs))); add(f'npem3_rand{j}', post, eh)
+            if args.mode == 'ci':
+                ex['_spear_clean'] = float(spearmanr(s_obs[~noisy_true], v_obs[~noisy_true])[0])
+                ex['_spear_noisy'] = float(spearmanr(s_obs[noisy_true], v_obs[noisy_true])[0])
+            if args.mode == 'scoredep':   # split CP on the correctly labelled seeds only (gold-identified)
+                n_ok = int((~noisy_true).sum())
+                ex_thr['oracle_correct'] = float(-np.quantile(-s_clean[~noisy_true], min(1, 0.9 * (1 + 1 / n_ok))))
+                ex['oracle_correct'] = {}
+                ex['_med_true_score_wrong'] = float(np.median(s_clean[noisy_true]))
+                ex['_med_true_score_correct'] = float(np.median(s_clean[~noisy_true]))
+            names_ = list(ex_thr); tvx = np.array([ex_thr[k] for k in names_])
+            szx = set_sizes(test, tvx); cvx = (S[test, test][:, None] >= tvx[None, :]).mean(0)
+            for j, k in enumerate(names_):
+                ex[k].update(cov=float(cvx[j]), size_mean=float(szx[:, j].mean()), thr=ex_thr[k])
         shp = (len(DELTAS), len(METHODS))
-        runs.append(dict(true_eta=eps_true, eta_hat=e4n, eta_hat_1view=e1, eta_hat_mpe=e5,
+        runs.append(dict(extra=ex, true_eta=eps_true, eta_hat=e4n, eta_hat_1view=e1, eta_hat_mpe=e5,
                          beta=[float(b) for b in b4n], thr=thr.tolist(), cov=cov.reshape(shp).tolist(),
                          size_mean=sizes.mean(0).reshape(shp).tolist(),
                          size_median=np.median(sizes, 0).reshape(shp).tolist(),
@@ -345,7 +519,7 @@ for kind, eta, ncal, nbins, kk, npairs, mm in configs:
           f'eta^ {np.mean([r["eta_hat"] for r in runs]):.3f} '
           f'(true {np.mean([r["true_eta"] for r in runs]):.3f}) | @0.90 cov naive {c[d0, 1]:.3f} NACP {c[d0, 6]:.3f} '
           f'NIRA {c[d0, 5]:.3f} | size oracle {z[d0, 0]:.1f} naive {z[d0, 1]:.1f} NIRA {z[d0, 5]:.1f}', flush=True)
-    results.append(dict(noise=kind, eta=eta, ncal=ncal, bins=nbins, k=kk, pairs=npairs, hard_m=mm, splits=runs))
+    results.append(dict(noise=kind, eta=eta, ncal=ncal, bins=nbins, k=kk, pairs=npairs, hard_m=mm, xp=xp, splits=runs))
 os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
 json.dump(dict(export=os.path.basename(args.export), split=args.split, cal_labels=os.path.basename(args.cal_labels),
                n=n, hits1=hits1, seed=args.seed, deltas=DELTAS, methods=METHODS, configs=results),
