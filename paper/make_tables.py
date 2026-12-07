@@ -137,6 +137,12 @@ for sp, _ in SPLITS:
         error, _ = get(model, sp, 'llm', 'csls|llm|ncal3000', 'M4n_em_namehard', 'dec_merge_err')
         cells.append(f'{100 * error:.1f}')
 body += 'NIRA error among merged (\\%) & ' + ' & '.join(cells) + ' \\\\\n'
+cost_cells = []
+for sp, _ in SPLITS:
+    for model in MODELS:
+        cost, _ = get(model, sp, 'llm', 'csls|llm|ncal3000', 'M4n_em_namehard', 'dec_loss')
+        cost_cells.append(f'{cost:.3f}')
+body += 'NIRA normalised cost ($c_w/c_r=5$) & ' + ' & '.join(cost_cells) + r' \\' + '\n'
 write('tab_decision.tex', body)
 
 # ---- Table: CSLS score under synthetic noise (appendix) ----

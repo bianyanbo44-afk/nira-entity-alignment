@@ -6,13 +6,13 @@
   },
   {
     "path": "CITATION.cff",
-    "bytes": 991,
-    "sha256": "da9bd3d92a67a832bb07e5ff9f03be4858f64d3ba07be68f1755aad51402d431"
+    "bytes": 1241,
+    "sha256": "853f34d95487f8776a195fad598b30fed2eb2bc3d9dda829396e9148329c5db9"
   },
   {
     "path": "DATA_INVENTORY.json",
-    "bytes": 3347,
-    "sha256": "fa9a2ad91ac1722c3b5f6fcf8c08a97cee81cdcbdc54f1c1db899435f8f5180b"
+    "bytes": 4127,
+    "sha256": "e259aa1c8c8d120870dac738b2e7478530449819258d1fc03b43b947cc2e3944"
   },
   {
     "path": "LICENSE_NOTICE.md",
@@ -21,8 +21,8 @@
   },
   {
     "path": "README.md",
-    "bytes": 12333,
-    "sha256": "9793f96939a4b4e70eb4a25e4695eefc55bc6ac73c1a3e50c46a8653851c0daa"
+    "bytes": 14988,
+    "sha256": "bfaf233171359488de317219968cb6f306b836d77228734dc288f725c5b60a53"
   },
   {
     "path": "paper/figs/audit_panel_alignment.py",
@@ -61,8 +61,8 @@
   },
   {
     "path": "paper/figs/fig7_same_inputs.py",
-    "bytes": 7688,
-    "sha256": "1c685d8b1ea548a9de76d48578bb52194d19bb3b3728d24a4adbe09e0dc4259b"
+    "bytes": 8766,
+    "sha256": "25f3ea16be6be70e7abc102b9a44aac8a8459cc985839d19638275e5919afbd8"
   },
   {
     "path": "paper/figs/fig8_assumptions.py",
@@ -151,8 +151,53 @@
   },
   {
     "path": "paper/make_tables.py",
-    "bytes": 26567,
-    "sha256": "c4ec637d0561d2eab2e79b3758ada82832662f89306b34d99c53aff7cea23cf4"
+    "bytes": 26851,
+    "sha256": "04254000c89024374903497d1694cd5a14dca95206e2b8b53f02fd7b139307c3"
+  },
+  {
+    "path": "paper/revision_eswa_major_20261207/README.txt",
+    "bytes": 2763,
+    "sha256": "d0357ad0bc2edf4033251dfdecbb9b792fcb9556212de6fdf1fcef6e0d269ec6"
+  },
+  {
+    "path": "paper/revision_eswa_major_20261207/calibration_split_values.csv",
+    "bytes": 150447,
+    "sha256": "900ee0304afcd7c566e03b26132949159145f676fffdd64c87a506f708a5aaa1"
+  },
+  {
+    "path": "paper/revision_eswa_major_20261207/decision_split_values.csv",
+    "bytes": 22827,
+    "sha256": "cfd20a057234804fe49fc9a1df747fe892863cf9701a46b44ad25c04e9124ce9"
+  },
+  {
+    "path": "paper/revision_eswa_major_20261207/kernel_diagnostic_values.csv",
+    "bytes": 42377,
+    "sha256": "77876d96b20ca330249211459994edcbd0b34641ce21f7187ff9d0f044e866a8"
+  },
+  {
+    "path": "paper/revision_eswa_major_20261207/revision_numbers.json",
+    "bytes": 10508,
+    "sha256": "083b0f5e99bcdd7d15dd84c741e6b083763733355f3bf38ac97e45f6baf23b2a"
+  },
+  {
+    "path": "paper/revision_eswa_major_20261207/summarize_revision.py",
+    "bytes": 7611,
+    "sha256": "1d5942551b12446c3b845d61f33940d907b2272fd5a467c8457a4ec5cd11e253"
+  },
+  {
+    "path": "paper/tables/tab_calibration_variation.tex",
+    "bytes": 450,
+    "sha256": "00c75c4234a282fc953f134378ccbfbe0b36baa15c62d3e8fc3001e2e1380ef9"
+  },
+  {
+    "path": "paper/tables/tab_decision_cost.tex",
+    "bytes": 696,
+    "sha256": "709bd4937769d2316d0496df980d45ba3a80b867e8cbee882d42b9712ee7f4a1"
+  },
+  {
+    "path": "paper/tables/tab_kernel_approximation.tex",
+    "bytes": 471,
+    "sha256": "f55d269c99c20d0ab112872affcb53b8cdacde5af5c376d10198ced510ba314d"
   },
   {
     "path": "pilot/EXTENDED_PROTOCOL.md",
@@ -2485,6 +2530,86 @@
     "sha256": "f3e28b7467b1eac5de6a8acc5c396b33f0b86e732909290e25c8be52dccd445a"
   },
   {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_fbdb_llm_s3408.json",
+    "bytes": 6766,
+    "sha256": "4df9555386a0cb678b0fa3b7c934bf0c7668f887d03dca9b094b625d437f99f0"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_fbdb_syn0.5_s3408.json",
+    "bytes": 19027,
+    "sha256": "2a893a86b5246cea3e53dac31c678a40f4adf645328985c07869fa419434deae"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_fr_en_llm_s3408.json",
+    "bytes": 6578,
+    "sha256": "1bb617b974b0d89b137bdfec5ed8b1ebfbdbcef5065c91382d0d275368e12e6f"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_fr_en_syn0.5_s3408.json",
+    "bytes": 18639,
+    "sha256": "f336678d88c6d0c52ea8b05203a3dc53e33502087bfb8e65e31065dd88c5b677"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_ja_en_llm_s3408.json",
+    "bytes": 6602,
+    "sha256": "e78936c56bf60f9c6a8772fe61425242062b514a06a791043576457db59e1c5d"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_ja_en_syn0.5_s3408.json",
+    "bytes": 18616,
+    "sha256": "0edb869e7df9963f803d1f08d416136a44febc3a364ecf8b986cd5272f185316"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_zh_en_llm_s3408.json",
+    "bytes": 6563,
+    "sha256": "9909cbea133a41a71081b6567d1f3492ce94c1102ba0aecad4913b976ad83d3d"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/pmf_zh_en_syn0.5_s3408.json",
+    "bytes": 18486,
+    "sha256": "244b556fecec0b02c54762d7d873953c95cda43b1c2794a93d13ae59063b4276"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_fbdb_llm_s3408.json",
+    "bytes": 6797,
+    "sha256": "4c9302a9c9621acb3879f64c7c1fec52e7c8d1fa69d49efd9be26d82ecfd79f7"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_fbdb_syn0.5_s3408.json",
+    "bytes": 19095,
+    "sha256": "22f862caada3d97d69e1c731787e8abc4ba634621cd45d8e392a6696d0ae56bd"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_fr_en_llm_s3408.json",
+    "bytes": 6639,
+    "sha256": "7cb3c3163b04f939138ccc2e54e660922c8c5845a6bc488d0664e89a13a14ee3"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_fr_en_syn0.5_s3408.json",
+    "bytes": 18559,
+    "sha256": "6c62c680eab79051defb55663ee41b59b3f265667f767ccad9550564e9a59e07"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_ja_en_llm_s3408.json",
+    "bytes": 6518,
+    "sha256": "cd8e8e79c3e557891713883eb88231559ffd92694cbf2125c7027543fa784233"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_ja_en_syn0.5_s3408.json",
+    "bytes": 18414,
+    "sha256": "62e1a742167cbfa2c603470cc2fef2e31804fba565781351184a183b8840171e"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_zh_en_llm_s3408.json",
+    "bytes": 6626,
+    "sha256": "f93b746eb50d09e06911ef66438aaf1ea2f445a25ecc29c2d7faa242e5dee594"
+  },
+  {
+    "path": "pilot/runs/label_free_v4_eswa/kernel_diagnostics/rule_zh_en_syn0.5_s3408.json",
+    "bytes": 18427,
+    "sha256": "60dc4cc9e6562faac065fb08cf5860feceec7c9288abb85468adf720b57bb905"
+  },
+  {
     "path": "pilot/runs/robust/pmf_fbdb_llm_s1234.json",
     "bytes": 411599,
     "sha256": "385a25c25281733361b9b8ae968842eb8f0aa1e21e515422e388012f3f68d853"
@@ -2726,8 +2851,8 @@
   },
   {
     "path": "pilot/scripts/analyze_ext.py",
-    "bytes": 33721,
-    "sha256": "f7da5306b44252a96aa566c3663860095dab7c486a0e19c3f691322c7667cb52"
+    "bytes": 33648,
+    "sha256": "037ad00aaa284e579f63666e08dd26e01ebda984e44ae9bb18e6e7d57d1a66c1"
   },
   {
     "path": "pilot/scripts/audit_label_free.py",
@@ -2741,8 +2866,13 @@
   },
   {
     "path": "pilot/scripts/calibration_runtime.py",
-    "bytes": 4814,
-    "sha256": "4db267debdd292e52481e26a9eb3418f8f41f6dc8939cfd5d14999ce250db8e2"
+    "bytes": 4751,
+    "sha256": "e108cb084e7c87de9b362f015a231abdf93e584e8807c1924018d03ca55d4e25"
+  },
+  {
+    "path": "pilot/scripts/eswa_major_kernel_diagnostics.py",
+    "bytes": 11962,
+    "sha256": "36beb53f16018c1da56120595b824308aca41941b29e9712cc8c5e91091c2791"
   },
   {
     "path": "pilot/scripts/hardness_auc.py",

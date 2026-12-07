@@ -254,8 +254,8 @@ def nacp_threshold(a_sorted, Fr_all, k, eps, delta):
 
 def evaluate_many(M, test, thrs):
     """thrs: {method: similarity threshold}; C(e) = {t : M[e,t] >= thr}. One pass over the test rows.
-    dec_*: ROCP's minimax policy for a fixed set (vendor action_and_certificate, checked in check_rocp.py): with
-    alpha = delta, merge iff C = {t} and alpha*c_w <= c_r, otherwise review (empty sets are reviewed too)."""
+    dec_*: prespecified singleton merge policy, with all other sets reviewed.
+    Cost is evaluated from the decisions; marginal coverage is not a conditional-risk certificate."""
     true_s = np.asarray(M[test, test])
     sizes = {m: np.empty(len(test), np.int32) for m in thrs}
     for s in range(0, len(test), args.chunk):
@@ -265,7 +265,7 @@ def evaluate_many(M, test, thrs):
     out = {}
     for m, t in thrs.items():
         covered = true_s >= t
-        merge = (sizes[m] == 1) & (args.delta * C_W <= C_R)
+        merge = sizes[m] == 1
         wrong = merge & ~covered
         out[m] = dict(cov=float(np.mean(covered)), size_mean=float(sizes[m].mean()),
                       size_median=float(np.median(sizes[m])), singleton=float(np.mean(sizes[m] == 1)),

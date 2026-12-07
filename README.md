@@ -1,6 +1,26 @@
 # NIRA: calibration code, annotations and numerical results
 
-This material accompanies *When Modalities Disagree: Noise-Identifiable Conformal Calibration for Multi-Modal Entity Alignment with Noisy Seeds* by Yanbo Bian and Zhihai Wang.
+This material accompanies *When Modalities Disagree: Noise-Identifiable Conformal Calibration for Multi-Modal Entity Alignment with Noisy Seeds* by Yanbo Bian, Hengrui Yu, Dengyuan Liu and Zhihai Wang.
+
+## What is new in version 1.2.0
+
+Version 1.2.0 completes the reproducibility materials for the current experiments. It contains code, recorded numerical observations and documentation. Manuscript PDFs, manuscript LaTeX sources, submission files and author title pages are not part of this deposit.
+
+- **Reference-kernel diagnostics.** `pilot/scripts/eswa_major_kernel_diagnostics.py` and 16 recorded JSON outputs cover eight benchmark/model combinations. Five fresh draws per mechanism give 160 diagnostic records across random, look-alike, mixed and LLM annotation noise. The records include reference contamination, marginal/joint discrepancy, gold-purged comparisons and quantile checks.
+- **Calibration variation and decision cost.** `paper/revision_eswa_major_20261207/summarize_revision.py` regenerates the three accompanying numerical tables and their CSV source data from the existing main results and new diagnostics. Training and earlier calibration observations are unchanged.
+- **Decision implementation.** The direct and cached evaluators use the prespecified singleton merge policy consistently. Cost is computed from the resulting decisions. The default target and cost-ratio results remain unchanged.
+- **Table and plotting programs.** The main table generator includes normalised decision cost; the shared-score comparison figure uses the current labels and an explicit panel-alignment check.
+- **Metadata.** Citation information lists the four authors in their current order. Earlier versioned releases remain available unchanged.
+
+Recreate the added numerical tables and source data from the deposited observations:
+
+```text
+python paper/revision_eswa_major_20261207/summarize_revision.py
+```
+
+The command reads the 72 existing `label_free_v3/main` JSON files and the 16 `label_free_v4_eswa/kernel_diagnostics` files. It needs no trained embedding export. To recompute the kernel measurements themselves, supply the external benchmark/name files and frozen exports described below, then run `python pilot/scripts/eswa_major_kernel_diagnostics.py --draws 5`.
+
+The recorded diagnostic analysis used Python 3.12.10, NumPy 2.5.3 and SciPy 1.18.1. Set `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to 4 for that diagnostic command. These diagnostic execution settings are separate from the v1.1.0 reanalysis settings documented below.
 
 ## What is new in version 1.1.0
 
@@ -161,11 +181,11 @@ The archive includes a SHA-256 manifest for the included observations, code and 
 
 ## Versioned deposit and citation
 
-Version: **1.1.0**. Release date: **2026-12-06**. Version 1.0.0 (2026-10-24) remains available unchanged.
+Version: **1.2.0**. Release date: **2026-12-08**. Versions 1.1.0 (2026-12-06) and 1.0.0 (2026-10-24) remain available unchanged.
 
 - Repository: https://github.com/bianyanbo44-afk/nira-entity-alignment
-- Versioned record: https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.1.0
-- Previous version: https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.0.0
+- Versioned record: https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.2.0
+- Previous versions: https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.1.0 and https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.0.0
 - Citation metadata: `CITATION.cff`
 - Dataset-to-file mapping and access routes: `DATA_INVENTORY.json`
 - Integrity: `MANIFEST.sha256.json` lists every deposited file with its SHA-256 digest.
@@ -184,4 +204,5 @@ The external benchmark downloads, pretrained annotation-model weights and frozen
 
 See `LICENSE_NOTICE.md`. The protocol files are historical experiment records. The final analysis is specified by the manuscript together with:
 - the `label_free_v3` outputs (main analyses and revision sweeps);
+- the additional `label_free_v4_eswa/kernel_diagnostics` observations and the summary program in `paper/revision_eswa_major_20261207`;
 - the robustness and hyperparameter outputs of `label_free_v2`. Earlier numerical outputs are included for the paired audit and are not used to generate the final tables.

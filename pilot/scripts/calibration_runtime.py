@@ -84,7 +84,7 @@ def evaluate_many(matrix, test, thresholds):
     true = np.asarray(matrix[test, test]); out = {}
     for j, name in enumerate(keys):
         z = sizes[:, j]; covered = true >= thresholds[name]
-        merge = (z == 1) & (CONTEXT['args'].delta * CONTEXT['C_W'] <= CONTEXT['C_R'])
+        merge = z == 1
         wrong = merge & ~covered
         out[name] = dict(cov=float(covered.mean()), size_mean=float(z.mean()),
                          size_median=float(np.median(z)), singleton=float((z == 1).mean()),

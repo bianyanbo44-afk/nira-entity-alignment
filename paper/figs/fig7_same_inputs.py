@@ -1,5 +1,5 @@
-# Fig. 7 — same inputs, different models: only NIRA stays at the target under every noise mechanism, and only an
-# identified model gives the same answer from every start.
+# Fig. 7: shared seed scores and the empirical sensitivity to tested EM starts.
+# Reference-pair information is an additional input of NIRA; identification does not imply global EM convergence.
 # (a) For every method (rows) and noise condition (columns): the share of trained models whose test coverage lies within
 #     two points of the 0.90 target (colour) and the range of coverage over the models (text); means over 20 calibration
 #     draws per model; 24 models per condition (four benchmarks x two base models x three training seeds).
@@ -9,9 +9,15 @@
 # Source data: source_data/fig7_heatmap.csv, source_data/fig7_starts.csv.
 import csv, glob, json, os, re, sys
 import numpy as np
+import matplotlib as mpl
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from style import plt, FIGW, MM, METHOD_STYLE, PILOT, panel_label, save  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+from audit_panel_alignment import require_matplotlib_panel_alignment  # noqa: E402
+
+# Keep the publication contract explicit here as well as in the shared style.
+mpl.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans'],
+                     'svg.fonttype': 'none', 'pdf.fonttype': 42, 'font.size': 7})
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'source_data')
 V3 = f'{PILOT}/runs/label_free_v3'
@@ -23,7 +29,7 @@ ROWS = [('M1_naive', 'Split CP'), ('M2b_rule_filter', 'Rel.-filtered CP'), ('B1_
         ('S3_fused_select_oracle', 'Two-score selection‡'), ('S4_fused_weight', 'Two-score weighting'),
         ('S5_gmm2', 'Two-view GMM'), ('S6_npem2', 'Kernel-free two-view EM'),
         ('M4_em_2view', 'NIRA w/o name-hard kernel'), ('M4n_em_namehard', 'NIRA (ours)')]
-GROUPS = [(0, 3, 'Published'), (3, 7, 'Same inputs'), (7, 9, 'Mixtures'), (9, 11, 'Ours')]
+GROUPS = [(0, 3, 'Published'), (3, 7, 'Seed scores'), (7, 9, 'Mixtures'), (9, 11, 'Ours')]
 
 runs = {}
 for p in glob.glob(f'{V3}/main/*/*_results.json'):
@@ -113,4 +119,15 @@ axb.legend(loc='upper left', ncol=3, handletextpad=0.2, columnspacing=1.0, marke
 fig.text(0.012, 0.345, 'b', fontsize=8, fontweight='bold', va='top')
 print('models per condition:', {c[2].replace(chr(10), ' '): sum(1 for k in runs if k[2] == c[0] and c[1] in runs[k])
                                 for c in CONDS}, '| start ranges:', {k: len(v) for k, v in starts.items()})
-print('saved', save(fig, 'fig7_same_inputs', alignment=False))
+base = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fig7_same_inputs')
+# These panels have different inferential roles and intentionally unequal heights.
+# Their plot areas share left and right edges and width. The colorbar is not a panel.
+require_matplotlib_panel_alignment(fig, axes=[ax, axb], panel_ids=['a', 'b'],
+                                   column_groups=[['a', 'b']], tolerance_pt=1.5,
+                                   json_out=base + '.alignment.json', overlay_svg=base + '.alignment.svg', strict=True)
+fig.savefig(base + '.pdf')
+fig.savefig(base + '.svg')
+fig.savefig(base + '.png', dpi=600)
+fig.savefig(base + '.tiff', dpi=600, pil_kwargs={'compression': 'tiff_lzw'})
+plt.close(fig)
+print('saved', base + '.pdf')
