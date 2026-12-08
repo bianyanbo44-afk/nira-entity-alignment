@@ -6,8 +6,8 @@
   },
   {
     "path": "CITATION.cff",
-    "bytes": 1241,
-    "sha256": "853f34d95487f8776a195fad598b30fed2eb2bc3d9dda829396e9148329c5db9"
+    "bytes": 789,
+    "sha256": "ed646018482e32c66346fbc707a978c8fe5653c4a8fb6ea7ac8f814d85cf4094"
   },
   {
     "path": "DATA_INVENTORY.json",
@@ -156,8 +156,8 @@
   },
   {
     "path": "paper/revision_eswa_major_20261207/README.txt",
-    "bytes": 2763,
-    "sha256": "d0357ad0bc2edf4033251dfdecbb9b792fcb9556212de6fdf1fcef6e0d269ec6"
+    "bytes": 3453,
+    "sha256": "62bea65b2ace00a362709ca1d85c0d2c2dae39f71248ea92bae5214816cc4297"
   },
   {
     "path": "paper/revision_eswa_major_20261207/calibration_split_values.csv",

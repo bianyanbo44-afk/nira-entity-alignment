@@ -1,24 +1,13 @@
 cff-version: 1.2.0
-message: "Please cite this versioned data and code record when using the deposited NIRA materials."
+message: "Code and numerical results supplied for anonymous peer review."
 type: dataset
 title: "NIRA: calibration code, annotations and numerical results"
 version: 1.2.0
 date-released: 2026-12-08
 authors:
-  - family-names: Bian
-    given-names: Yanbo
-    affiliation: Beijing Jiaotong University
-  - family-names: Yu
-    given-names: Hengrui
-    affiliation: Weihai International College, Beijing Jiaotong University
-  - family-names: Liu
-    given-names: Dengyuan
-    affiliation: Weihai International College, Beijing Jiaotong University
-  - family-names: Wang
-    given-names: Zhihai
-    affiliation: Beijing Jiaotong University
-repository-code: "https://github.com/bianyanbo44-afk/nira-entity-alignment"
-url: "https://github.com/bianyanbo44-afk/nira-entity-alignment/releases/tag/v1.2.0"
+  - name: "Anonymous authors"
+repository-code: "https://anonymous.4open.science/r/noisy-seed-calibration/"
+url: "https://anonymous.4open.science/r/noisy-seed-calibration/"
 abstract: >-
   Calibration code, original LLM annotations and candidate lists, complete
   numerical outputs, figure source data and protocols accompanying When
